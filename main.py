@@ -50,26 +50,44 @@ def load_sentiment_resources(model_path="simple_rnn_imdb.keras"):
     return PretendSentimentModel(), {}, False
 
 
-# 4. Helper functions for preprocessing and prediction
-def preprocess_text(text, word_index, maxlen=500):
+def get_vocab_limit(model, default_limit=10000):
+    for layer in getattr(model, "layers", []):
+        if layer.__class__.__name__ == "Embedding":
+            input_dim = getattr(layer, "input_dim", None)
+            if isinstance(input_dim, int) and input_dim > 0:
+                return input_dim
+    return default_limit
+
+
+def preprocess_text(text, word_index, maxlen=500, vocab_limit=10000):
     words = [w.strip(".,!?;:\"'()").lower() for w in text.split() if w.strip()]
-    encoded_review = [word_index.get(word, 2) + 3 for word in words]
-    return sequence.pad_sequences([encoded_review], maxlen=maxlen)
+    encoded_review = []
+    for word in words:
+        idx = word_index.get(word)
+        if idx is None:
+            token_id = 2
+        else:
+            token_id = idx + 3
+        if token_id >= vocab_limit:
+            token_id = 2
+        encoded_review.append(token_id)
+
+    return sequence.pad_sequences([encoded_review], maxlen=maxlen, value=0)
 
 
 def predict_sentiment(text, model, word_index, is_real_model, threshold=0.5):
     if is_real_model and sequence is not None:
-        padded_input = preprocess_text(text, word_index, maxlen=500)
+        vocab_limit = get_vocab_limit(model, default_limit=10000)
+        padded_input = preprocess_text(
+            text, word_index, maxlen=500, vocab_limit=vocab_limit
+        )
         prediction = model.predict(padded_input, verbose=0)
-        score = float(prediction[0][0])
+        score = float(np.squeeze(prediction))
     else:
         score = model.predict_text(text)
 
     sentiment = "positive" if score > threshold else "negative"
     return sentiment, score
-
-
-model, word_index, IS_REAL_MODEL = load_sentiment_resources("simple_rnn_imdb.keras")
 
 
 # 5. Streamlit UI
