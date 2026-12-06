@@ -1,7 +1,6 @@
 import numpy as np
 import streamlit as st
 
-# 1. Import TensorFlow / Keras safely so Windows Application Control blocks don't crash the UI
 try:
     import tensorflow as tf
     from tensorflow.keras.datasets import imdb
@@ -17,12 +16,12 @@ except Exception:
     TF_AVAILABLE = False
 
 
-# 2. Fallback model (used automatically if Windows blocks TensorFlow locally)
 class PretendSentimentModel:
     def __init__(self):
         self.positive_words = {
             "good", "great", "awesome", "amazing", "love", "loved",
-            "best", "fantastic", "thrilling", "brilliant", "enjoyed", "nice"
+            "best", "fantastic", "thrilling", "brilliant", "enjoyed", "nice",
+            "masterpiece"
         }
         self.negative_words = {
             "bad", "worst", "terrible", "awful", "hate", "hated",
@@ -37,7 +36,6 @@ class PretendSentimentModel:
         return float(max(0.01, min(0.99, raw_score)))
 
 
-# 3. Load real SimpleRNN model + IMDB word index (or fall back cleanly)
 @st.cache_resource
 def load_sentiment_resources(model_path="simple_rnn_imdb.keras"):
     if TF_AVAILABLE:
@@ -90,7 +88,8 @@ def predict_sentiment(text, model, word_index, is_real_model, threshold=0.5):
     return sentiment, score
 
 
-# 5. Streamlit UI
+model, word_index, IS_REAL_MODEL = load_sentiment_resources("simple_rnn_imdb.keras")
+
 st.set_page_config(page_title="IMDB Sentiment Analyzer")
 st.title("IMDB Movie Review Sentiment Analysis")
 st.write("Enter a movie review to classify it as positive or negative.")
